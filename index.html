@@ -172,7 +172,10 @@ textarea.in{height:auto;padding:10px 2px;resize:vertical;line-height:1.5;border:
 }
 @media(prefers-reduced-motion:reduce){.ms .dot{transition:none}}
 
-body{position:fixed;inset:0;height:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+html{background:linear-gradient(90deg,var(--rail) 0 220px,var(--bg) 220px)}
+@media(max-width:1000px){html{background:linear-gradient(90deg,var(--rail) 0 72px,var(--bg) 72px)}}
+@media(max-width:600px){html{background:var(--rail)}}
+body{position:fixed;top:0;left:0;right:0;bottom:auto;height:var(--app-h,100%);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .rail{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 .tbody{padding-bottom:env(safe-area-inset-bottom)}
 @media(max-width:600px){.rail{padding-bottom:calc(6px + env(safe-area-inset-bottom))}}
@@ -201,6 +204,10 @@ body{position:fixed;inset:0;height:auto;padding:env(safe-area-inset-top) env(saf
 .acc-row .btn{align-self:flex-start}
 </style></head><body><div id="app"></div><script id="code">
 {
+function fitH(){const vv=window.visualViewport;let h=Math.max(innerHeight,document.documentElement.clientHeight,vv?Math.round(vv.height):0);
+  if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){const a=screen.width,b=screen.height,land=innerWidth>innerHeight,sw=land?Math.max(a,b):Math.min(a,b),sh=land?Math.min(a,b):Math.max(a,b);if(Math.abs(innerWidth-sw)<4)h=Math.max(h,sh)}
+  document.documentElement.style.setProperty('--app-h',h+'px')}
+fitH();addEventListener('resize',fitH);addEventListener('orientationchange',()=>setTimeout(fitH,300));window.visualViewport&&visualViewport.addEventListener('resize',fitH);
 const KEY='linea-de-vida';const BRAND='Longlendar';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
