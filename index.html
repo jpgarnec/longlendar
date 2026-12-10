@@ -305,8 +305,8 @@ function tlHTML(){
   if(connect){const f=S.ms.find(m=>m.id===connect);h+='<div class="banner">Toca el objetivo al que lleva <b>«'+esc(f?.t)+'»</b><button class="lnk" data-act="cancelc">Cancelar</button></div>'}
   else if(S.sample)h=h.replace('<div class="tools">','<p class="hint">Datos de ejemplo · <button class="lnk" data-act="blank">'+(P.sure==='blank'?'¿Seguro? Borrar ejemplos':'Empezar en blanco')+'</button></p><div class="tools">');
   if(!S.projects.length)return h+'<div class="blank"><h2>Tu línea de tiempo está vacía</h2><p>Empieza con un proyecto: tu trabajo, tu negocio, algo personal.</p><button class="btn acc" data-act="newp">+ Crear proyecto</button></div>';
-  const WK=S.projects.filter(p=>!p.personal),PS=S.projects.filter(p=>p.personal),SH=56,ORD=[...WK,...PS];
-  const yOf=i=>i<WK.length?i*g.LH+g.LH/2:WK.length*g.LH+SH+1+(i-WK.length)*g.LH+g.LH/2;
+  const WK=S.projects.filter(p=>!p.personal),PS=S.projects.filter(p=>p.personal),SH=56,ORD=[...PS,...WK],NP=PS.length;
+  const yOf=i=>NP?(i<NP?SH+1+i*g.LH+g.LH/2:SH+2+i*g.LH+g.LH/2):i*g.LH+g.LH/2;
   const H=S.projects.length*g.LH+(PS.length?SH+2:0);
   // escala
   let sc='',gl='';const s=parse(g.start),e=parse(g.end);const mw=30*g.ppd;
@@ -330,11 +330,11 @@ function tlHTML(){
     const hot=sel&&(sel.id===m.id||sel.id===to);gl+='<path d="'+d+'" fill="none" stroke="'+(hot?'#ececed':'#8b8b90')+'" stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round" opacity="'+(hot?1:.7)+'" marker-end="url(#ar)"/>';}
   h+='<div class="tl" id="tl"><div class="inner" style="width:'+(g.LW+g.W)+'px"><div class="thead"><div class="corner" style="width:'+g.LW+'px"><span class="cap">Proyectos</span></div><div class="scale" style="width:'+g.W+'px">'+sc+'</div></div><div class="tbody"><svg class="grid" width="'+g.W+'" height="'+H+'" style="left:'+g.LW+'px">'+gl+'</svg>';
   ORD.forEach((p,i)=>{const L=msOf(p.id),dn=L.filter(m=>m.done).length;
-    if(i===WK.length&&PS.length)h+='<div class="psec"><div class="lab" style="width:'+g.LW+'px;position:sticky;left:0"><span class="cap">Personal</span><button class="padd" data-act="newpp" aria-label="Agregar proyecto personal">+</button></div></div><div class="pwrap">';
+    if(i===0&&NP)h+='<div class="psec"><div class="lab" style="width:'+g.LW+'px;position:sticky;left:0"><span class="cap">Personal</span><button class="padd" data-act="newpp" aria-label="Agregar proyecto personal">+</button></div></div><div class="pwrap">';
     h+='<div class="lane" style="height:'+g.LH+'px"><button class="lab" data-proj="'+p.id+'" style="width:'+g.LW+'px">'+ring(dn,L.length,'#ececed')+'<span><span class="nm">'+esc(p.name)+'</span><span class="pc">'+dn+' de '+L.length+'</span></span></button><div class="track" data-p="'+p.id+'" style="width:'+g.W+'px;height:'+g.LH+'px">';
     if(!L.length)h+='<span class="empty" style="left:'+(tx+16)+'px">Toca aquí para agregar un objetivo</span>';
     L.forEach((m,j)=>{const late=!m.done&&m.d<TODAY;h+='<div class="ms '+(m.done?'done ':'')+(late?'late ':'')+(j%2?'dn ':'up ')+(sel?.id===m.id?'sel ':'')+(connect&&connect!==m.id?'cand':'')+'" tabindex="0" role="button" aria-label="'+esc(m.t)+', '+nice(m.d,1)+(m.done?', cumplido':'')+'" data-ms="'+m.id+'" style="left:'+g.x(m.d)+'px"><i class="dot"></i><span class="lb"><span class="t">'+esc(m.t)+'</span><span class="d">'+nice(m.d,g.ppd<1.5)+(late?' · atrasado':'')+'</span></span></div>'});
-    h+='</div></div>';if(PS.length&&i===ORD.length-1)h+='</div>';});
+    h+='</div></div>';if(NP&&i===NP-1)h+='</div>';});
   h+='<div class="lane addlane"><button class="lab" data-act="newp" style="width:'+g.LW+'px">+ Nuevo proyecto</button></div></div></div></div>';
   return h;
 }
