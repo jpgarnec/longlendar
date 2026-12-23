@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin internet. Los datos van aparte (Supabase).
-const V='longlendar-v11';
-const SHELL=['./','index.html','config.js','vendor/supabase.js','manifest.webmanifest','icons/icon-192.png','icons/apple-touch-icon.png'];
+const V='longlendar-v12';
+const SHELL=['./','index.html','config.js','vendor/supabase.js','manifest.webmanifest?v=3','icons/marcas-192.png','icons/marcas-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
