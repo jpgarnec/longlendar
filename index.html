@@ -86,6 +86,21 @@ h1{font-weight:300;font-size:clamp(28px,3vw,36px);line-height:1.05;letter-spacin
 .ms.sel .t{color:var(--ink)}
 .ms.drag{cursor:grabbing;z-index:3}
 .ms.cand .dot{border-style:dotted}
+.ms.hito .dot{width:23px;height:23px;border-color:var(--ink)}
+.ms.hito .dot::before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid #8b8b90}
+.ms.hito.done .dot::after{inset:5px}
+.ms.hito .lb{max-width:210px}
+.ms.hito.up .lb{bottom:39px}.ms.hito.dn .lb{top:39px}
+.ms.hito .t{font-size:16px;color:var(--ink)}
+.ms.hito.done .t{color:var(--mute)}
+.etapa{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 22px;margin:0 max(3vw,18px) 14px;padding:12px 0 13px;border:0;border-top:1px solid var(--line2);background:none;text-align:left;position:relative}
+.etapa::after,.etapa i{content:"";position:absolute;left:0;bottom:0;height:1px;background:var(--line2);width:100%}
+.etapa i{z-index:1;background:var(--ink)}
+.etapa .em{font-size:18px;font-weight:300;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.etapa.vacia .em{color:var(--mute);font-size:16px}
+.etapa:hover .em{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;text-decoration-color:var(--faint)}
+.etapa .er{font-size:12px;color:var(--mute);white-space:nowrap}
+.emsg{font-size:20px;font-weight:300;line-height:1.35}
 .addlane{height:64px}
 .addlane .lab{color:var(--faint);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:500}
 .blank{margin:auto;text-align:center;color:var(--mute);padding:40px 18px}
@@ -166,6 +181,7 @@ textarea.in{height:auto;padding:10px 2px;resize:vertical;line-height:1.5;border:
 .stat .v{font-size:22px}
 .panel{top:auto;max-height:80%;width:100%;border-radius:14px 14px 0 0}
 .search{width:100%}
+.etapa{grid-template-columns:minmax(0,1fr) auto}.etapa .em{grid-column:1/-1;grid-row:2;font-size:17px}
 .sync{display:none}
 .toast{bottom:76px}
 .lab .ring{display:none}
@@ -456,9 +472,28 @@ $('#app').innerHTML='<div class="app"><nav class="rail"><div class="brand"><svg 
 const main=$('#main'),panel=$('#panel');
 
 /* --- línea de tiempo --- */
+/* objetivo general de una etapa de la vida: un solo mensaje con inicio y fin */
+const addY=(s,n)=>{const d=parse(s);d.setFullYear(d.getFullYear()+n);return fmt(d)};
+function span(a,b){const x=parse(a),y=parse(b);let m=(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth();if(y.getDate()<x.getDate())m--;
+  if(m<1){const n=days(a,b);return n+(n===1?' día':' días')}
+  const A=Math.floor(m/12),M=m%12;return [A?A+(A===1?' año':' años'):'',M?M+(M===1?' mes':' meses'):''].filter(Boolean).join(' y ')}
+function etapaHTML(){const e=S.etapa;
+  if(!e||!e.t.trim())return '<button class="etapa vacia" data-act="etapa"><span class="cap">Etapa</span><span class="em">¿Cuál es el gran objetivo de esta etapa de tu vida?</span><span class="er">+ Escribir</span></button>';
+  const f=Math.max(0,Math.min(1,days(e.from,TODAY)/Math.max(1,days(e.from,e.to)))),y0=e.from.slice(0,4),y1=e.to.slice(0,4);
+  const left=TODAY<e.from?'Empieza en '+span(TODAY,e.from):TODAY>=e.to?'Etapa terminada':'Falta: '+span(TODAY,e.to);
+  return '<button class="etapa" data-act="etapa"><span class="cap">Etapa '+y0+(y1!==y0?' – '+y1:'')+'</span><span class="em">'+esc(e.t)+'</span><span class="er">'+left+'</span><i style="width:'+(f*100).toFixed(1)+'%"></i></button>'}
+function openEtapa(){if(!S.etapa)S.etapa={id:'etapa',t:'',from:TODAY,to:addY(TODAY,3),note:''};open('et','etapa',!S.etapa.t)}
+const YRS=[1,2,3,5,10];
+function etapaPanel(o){return '<div class="ph"><span class="cap">Objetivo de etapa</span><button class="x" data-act="close" aria-label="Cerrar">×</button></div>'+
+  '<label class="fl cap" for="eM">El gran objetivo</label><textarea class="in big emsg" id="eM" rows="4" placeholder="Qué quieres haber logrado al terminar esta etapa">'+esc(o.t)+'</textarea>'+
+  '<span class="fl cap">Duración</span><div class="stt">'+YRS.map(n=>'<button class="chip '+(o.to===addY(o.from,n)?'on':'')+'" data-yrs="'+n+'">'+n+(n===1?' año':' años')+'</button>').join('')+'</div>'+
+  '<div class="row2"><div><label class="fl cap" for="eF">Empieza</label><input class="in" type="date" id="eF" value="'+o.from+'"></div><div><label class="fl cap" for="eT">Termina</label><input class="in" type="date" id="eT" value="'+o.to+'"></div></div>'+
+  '<label class="fl cap" for="eN">Notas</label><textarea class="in" id="eN" rows="4" placeholder="Por qué importa, cómo sabrás que lo lograste…">'+esc(o.note)+'</textarea>'+
+  '<button class="btn danger" data-act="del">Eliminar objetivo de etapa</button>'}
+
 let G={};
 function geom(){
-  const ppd=ZOOM[P.zoom].p,LW=innerWidth<600?128:210,LH=Math.round(Math.max(innerWidth<600?104:116,Math.min(190,(innerHeight-(innerWidth<600?330:250)-64)/Math.max(1,S.projects.length))));
+  const ppd=ZOOM[P.zoom].p,LW=innerWidth<600?128:210,LH=Math.round(Math.max(innerWidth<600?104:116,Math.min(190,(innerHeight-(innerWidth<600?400:305)-64)/Math.max(1,S.projects.length))));
   let mn=TODAY,mx=TODAY;for(const m of S.ms){if(m.d<mn)mn=m.d;if(m.d>mx)mx=m.d}
   const t=parse(TODAY);let s=parse(mn);s=new Date(s.getFullYear(),s.getMonth()-2,1);const s2=new Date(t.getFullYear(),t.getMonth()-6,1);if(s2<s)s=s2;
   let e=parse(mx);e=new Date(e.getFullYear(),e.getMonth()+4,1);const e2=new Date(t.getFullYear(),t.getMonth()+24,1);if(e2>e)e=e2;
@@ -470,10 +505,11 @@ function ring(done,total,c){const r=17,C=2*Math.PI*r,f=total?done/total:0;let t=
 function tlHTML(){
   const g=geom(),tot=S.ms.length,dn=S.ms.filter(m=>m.done).length;
   const next=S.ms.filter(m=>!m.done&&m.d>=TODAY).sort((a,b)=>a.d<b.d?-1:1)[0];
+  const nh=S.ms.filter(m=>m.hito&&!m.done&&m.d>=TODAY).sort((a,b)=>a.d<b.d?-1:1)[0],cut=t=>esc(t.length>26?t.slice(0,25)+'…':t);
   const late=S.ms.filter(m=>!m.done&&m.d<TODAY).length;
   const fd=parse(TODAY);
-  let h='<header class="top"><div><span class="cap">'+['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][fd.getDay()]+' '+fd.getDate()+' de '+MESL[fd.getMonth()].toLowerCase()+'</span><h1>Línea de tiempo</h1></div><div class="stats"><div class="stat"><span class="cap">Proyectos</span><span class="v">'+S.projects.length+'</span></div><div class="stat"><span class="cap">Cumplidos</span><span class="v">'+dn+' <small>/ '+tot+'</small></span></div>'+(next?'<div class="stat"><span class="cap">Siguiente</span><span class="v">'+days(TODAY,next.d)+' <small>días · '+esc(next.t.length>26?next.t.slice(0,25)+'…':next.t)+'</small></span></div>':'')+(late?'<div class="stat"><span class="cap">Atrasados</span><span class="v">'+late+'</span></div>':'')+'</div></header><div class="bar"><div class="seg" role="group" aria-label="Escala">'+Object.entries(ZOOM).map(([k,z])=>'<button data-zoom="'+k+'" class="'+(P.zoom===k?'on':'')+'">'+z.n+'</button>').join('')+'</div><div class="tools"><span class="sync" id="sync"></span><button class="btn" data-act="hoy">Hoy</button><button class="btn" data-act="newp">+ Proyecto</button><button class="btn acc" data-act="newm">+ Objetivo</button></div></div>';
-  if(connect){const f=S.ms.find(m=>m.id===connect);h+='<div class="banner">Toca el objetivo al que lleva <b>«'+esc(f?.t)+'»</b><button class="lnk" data-act="cancelc">Cancelar</button></div>'}
+  let h='<header class="top"><div><span class="cap">'+['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][fd.getDay()]+' '+fd.getDate()+' de '+MESL[fd.getMonth()].toLowerCase()+'</span><h1>Línea de tiempo</h1></div><div class="stats"><div class="stat"><span class="cap">Proyectos</span><span class="v">'+S.projects.length+'</span></div><div class="stat"><span class="cap">Cumplidos</span><span class="v">'+dn+' <small>/ '+tot+'</small></span></div>'+(next?'<div class="stat"><span class="cap">Siguiente</span><span class="v">'+days(TODAY,next.d)+' <small>días · '+cut(next.t)+'</small></span></div>':'')+(nh&&nh!==next?'<div class="stat"><span class="cap">Próximo hito</span><span class="v">'+days(TODAY,nh.d)+' <small>días · '+cut(nh.t)+'</small></span></div>':'')+(late?'<div class="stat"><span class="cap">Atrasados</span><span class="v">'+late+'</span></div>':'')+'</div></header>'+etapaHTML()+'<div class="bar"><div class="seg" role="group" aria-label="Escala">'+Object.entries(ZOOM).map(([k,z])=>'<button data-zoom="'+k+'" class="'+(P.zoom===k?'on':'')+'">'+z.n+'</button>').join('')+'</div><div class="tools"><span class="sync" id="sync"></span><button class="btn" data-act="hoy">Hoy</button><button class="btn" data-act="newp">+ Proyecto</button><button class="btn" data-act="newh">+ Hito</button><button class="btn acc" data-act="newm">+ Objetivo</button></div></div>';
+  if(connect){const f=S.ms.find(m=>m.id===connect);h+='<div class="banner">Toca el objetivo o hito al que lleva <b>«'+esc(f?.t)+'»</b><button class="lnk" data-act="cancelc">Cancelar</button></div>'}
   else if(S.sample)h=h.replace('<div class="tools">','<p class="hint">Datos de ejemplo · <button class="lnk" data-act="blank">'+(P.sure==='blank'?'¿Seguro? Borrar ejemplos':'Empezar en blanco')+'</button></p><div class="tools">');
   if(!S.projects.length)return h+'<div class="blank"><h2>Tu línea de tiempo está vacía</h2><p>Empieza con un proyecto: tu trabajo, tu negocio, algo personal.</p><button class="btn acc" data-act="newp">+ Crear proyecto</button></div>';
   const WK=S.projects.filter(p=>!p.personal),PS=S.projects.filter(p=>p.personal),SH=56,ORD=[...PS,...WK],NP=PS.length;
@@ -490,21 +526,21 @@ function tlHTML(){
   gl+='<line x1="'+tx+'" x2="'+tx+'" y1="0" y2="'+H+'" stroke="#e9a08a" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/>';
   // rutas por proyecto
   const pos={};
-  ORD.forEach((p,i)=>{const L=msOf(p.id),y=yOf(i);L.forEach((m,j)=>pos[m.id]={x:g.x(m.d),y,j});
+  ORD.forEach((p,i)=>{const L=msOf(p.id),y=yOf(i);L.forEach((m,j)=>pos[m.id]={x:g.x(m.d),y,j,r:m.hito?14:9});
     if(L.length){const x0=g.x(L[0].d),x1=g.x(L[L.length-1].d);gl+='<line x1="'+Math.min(x0,tx)+'" x2="'+Math.max(x1,tx)+'" y1="'+y+'" y2="'+y+'" stroke="#5a5a5f" stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round"/>';
       const lastDone=L.filter(m=>m.done).pop();if(lastDone)gl+='<line x1="'+x0+'" x2="'+g.x(lastDone.d)+'" y1="'+y+'" y2="'+y+'" stroke="#ececed" stroke-width="1.5"/>';}});
   // conexiones
   gl+='<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#8b8b90"/></marker></defs>';
   for(const m of S.ms)for(const to of m.to||[]){const a=pos[m.id],b=pos[to];if(!a||!b)continue;const dx=b.x-a.x,k=Math.max(40,Math.abs(dx)/2);
-    let d;if(Math.abs(a.y-b.y)<1){const lift=Math.min(g.LH*.42,24+Math.abs(dx)/8);d='M'+a.x+' '+(a.y-9)+'C'+(a.x+dx*.25)+' '+(a.y-lift)+' '+(b.x-dx*.25)+' '+(b.y-lift)+' '+b.x+' '+(b.y-10)}
-    else{const sy=b.y>a.y?1:-1;d='M'+a.x+' '+(a.y+sy*9)+'C'+(a.x+k)+' '+(a.y+sy*9)+' '+(b.x-k)+' '+(b.y-sy*11)+' '+b.x+' '+(b.y-sy*11)}
+    let d;if(Math.abs(a.y-b.y)<1){const lift=Math.min(g.LH*.42,24+Math.abs(dx)/8);d='M'+a.x+' '+(a.y-a.r)+'C'+(a.x+dx*.25)+' '+(a.y-lift)+' '+(b.x-dx*.25)+' '+(b.y-lift)+' '+b.x+' '+(b.y-b.r-1)}
+    else{const sy=b.y>a.y?1:-1;d='M'+a.x+' '+(a.y+sy*a.r)+'C'+(a.x+k)+' '+(a.y+sy*a.r)+' '+(b.x-k)+' '+(b.y-sy*(b.r+2))+' '+b.x+' '+(b.y-sy*(b.r+2))}
     const hot=sel&&(sel.id===m.id||sel.id===to);gl+='<path d="'+d+'" fill="none" stroke="'+(hot?'#ececed':'#8b8b90')+'" stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round" opacity="'+(hot?1:.7)+'" marker-end="url(#ar)"/>';}
   h+='<div class="tl" id="tl"><div class="inner" style="width:'+(g.LW+g.W)+'px"><div class="thead"><div class="corner" style="width:'+g.LW+'px"><span class="cap">Proyectos</span></div><div class="scale" style="width:'+g.W+'px">'+sc+'</div></div><div class="tbody"><svg class="grid" width="'+g.W+'" height="'+H+'" style="left:'+g.LW+'px">'+gl+'</svg>';
   ORD.forEach((p,i)=>{const L=msOf(p.id),dn=L.filter(m=>m.done).length;
     if(i===0&&NP)h+='<div class="psec"><div class="lab" style="width:'+g.LW+'px;position:sticky;left:0"><span class="cap">Personal</span><button class="padd" data-act="newpp" aria-label="Agregar proyecto personal">+</button></div></div><div class="pwrap">';
     h+='<div class="lane" style="height:'+g.LH+'px"><button class="lab" data-proj="'+p.id+'" style="width:'+g.LW+'px">'+ring(dn,L.length,'#ececed')+'<span><span class="nm">'+esc(p.name)+'</span><span class="pc">'+dn+' de '+L.length+'</span></span></button><div class="track" data-p="'+p.id+'" style="width:'+g.W+'px;height:'+g.LH+'px">';
     if(!L.length)h+='<span class="empty" style="left:'+(tx+16)+'px">Toca aquí para agregar un objetivo</span>';
-    L.forEach((m,j)=>{const late=!m.done&&m.d<TODAY;h+='<div class="ms '+(m.done?'done ':'')+(late?'late ':'')+(j%2?'dn ':'up ')+(sel?.id===m.id?'sel ':'')+(connect&&connect!==m.id?'cand':'')+'" tabindex="0" role="button" aria-label="'+esc(m.t)+', '+nice(m.d,1)+(m.done?', cumplido':'')+'" data-ms="'+m.id+'" style="left:'+g.x(m.d)+'px"><i class="dot"></i><span class="lb"><span class="t">'+esc(m.t)+'</span><span class="d">'+nice(m.d,g.ppd<1.5)+(late?' · atrasado':'')+'</span></span></div>'});
+    L.forEach((m,j)=>{const late=!m.done&&m.d<TODAY;h+='<div class="ms '+(m.hito?'hito ':'')+(m.done?'done ':'')+(late?'late ':'')+(j%2?'dn ':'up ')+(sel?.id===m.id?'sel ':'')+(connect&&connect!==m.id?'cand':'')+'" tabindex="0" role="button" aria-label="'+(m.hito?'Hito: ':'')+esc(m.t)+', '+nice(m.d,1)+(m.done?', cumplido':'')+'" data-ms="'+m.id+'" style="left:'+g.x(m.d)+'px"><i class="dot"></i><span class="lb"><span class="t">'+esc(m.t)+'</span><span class="d">'+nice(m.d,g.ppd<1.5)+(late?' · atrasado':'')+'</span></span></div>'});
     h+='</div></div>';if(NP&&i===NP-1)h+='</div>';});
   h+='<div class="lane addlane"><button class="lab" data-act="newp" style="width:'+g.LW+'px">+ Nuevo proyecto</button></div></div></div></div>';
   return h;
@@ -545,30 +581,32 @@ function renderMain(){
 }
 
 /* --- panel --- */
-function findSel(){if(!sel)return null;const L=sel.k==='ms'?S.ms:sel.k==='p'?S.projects:sel.k==='tx'?S.fin.tx:S.ideas;return L.find(x=>x.id===sel.id)}
+function findSel(){if(!sel)return null;if(sel.k==='et')return S.etapa||null;const L=sel.k==='ms'?S.ms:sel.k==='p'?S.projects:sel.k==='tx'?S.fin.tx:S.ideas;return L.find(x=>x.id===sel.id)}
 let sure=false;
 function renderPanel(focus){
   const o=findSel();if(!o){panel.hidden=true;return}
   acctOpen=false;impOpen=false;panel.hidden=false;sure=false;let h='';
+  if(sel.k==='et'){panel.innerHTML=etapaPanel(o);if(focus)$('#eM').focus();return}
   if(sel.k==='tx'){panel.innerHTML=txPanel(o);if(focus){const f=panel.querySelector('.big');f?.focus();f?.select()}return}
   if(sel.k==='ms'){const p=S.projects.find(p=>p.id===o.p)||{color:'#909198',name:''};
     const out=(o.to||[]).map(id=>S.ms.find(m=>m.id===id)).filter(Boolean),inc=S.ms.filter(m=>(m.to||[]).includes(o.id));
     const li=(m,dir)=>{const pp=S.projects.find(x=>x.id===m.p);return '<li><small>'+(dir?'lleva a':'viene de')+'</small><span>'+esc(m.t)+' <small>· '+esc(pp?.name)+'</small></span><button class="x" data-unlink="'+(dir?o.id+'>'+m.id:m.id+'>'+o.id)+'" aria-label="Quitar conexión">×</button></li>'};
     h='<div class="ph"><span class="cap">'+esc(p.name)+'</span><button class="x" data-act="close" aria-label="Cerrar">×</button></div>'+
     '<button class="check '+(o.done?'on':'')+'" data-act="toggle"><span class="bx"></span>'+(o.done?'Cumplido. Toca para desmarcar':'Marcar como cumplido')+'</button>'+
-    '<label class="fl cap" for="fT">Objetivo</label><input class="in big" id="fT" value="'+esc(o.t)+'">'+
+    '<span class="fl cap">Tipo</span><div class="stt"><button class="chip '+(o.hito?'':'on')+'" data-hito="0">Objetivo</button><button class="chip '+(o.hito?'on':'')+'" data-hito="1">Hito</button></div>'+
+    '<label class="fl cap" for="fT">'+(o.hito?'Hito':'Objetivo')+'</label><input class="in big" id="fT" value="'+esc(o.t)+'">'+
     '<div class="row2"><div><label class="fl cap" for="fP">Proyecto</label><select class="in" id="fP">'+S.projects.map(x=>'<option value="'+x.id+'"'+(x.id===o.p?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label class="fl cap" for="fD">Fecha</label><input class="in" type="date" id="fD" value="'+o.d+'"></div></div>'+
     '<label class="fl cap" for="fN">Notas</label><textarea class="in" id="fN" rows="4" placeholder="Qué significa lograrlo, siguientes pasos…">'+esc(o.note)+'</textarea>'+
-    '<span class="fl cap">Conexiones</span><ul class="links">'+inc.map(m=>li(m,0)).join('')+out.map(m=>li(m,1)).join('')+'</ul><button class="btn wide" data-act="connect">+ Conectar con otro objetivo</button>'+
-    '<button class="btn danger" data-act="del">Eliminar objetivo</button>';}
+    '<span class="fl cap">Conexiones</span><ul class="links">'+inc.map(m=>li(m,0)).join('')+out.map(m=>li(m,1)).join('')+'</ul><button class="btn wide" data-act="connect">+ Conectar con otro objetivo o hito</button>'+
+    '<button class="btn danger" data-act="del">Eliminar '+(o.hito?'hito':'objetivo')+'</button>';}
   else if(sel.k==='p'){const n=S.ms.filter(m=>m.p===o.id).length,i=S.projects.indexOf(o);
     h='<div class="ph"><span class="cap">Proyecto</span><button class="x" data-act="close" aria-label="Cerrar">×</button></div>'+
     '<label class="fl cap" for="pN">Nombre</label><input class="in big" id="pN" value="'+esc(o.name)+'">'+
     '<label class="fl cap" for="pD">Descripción</label><textarea class="in" id="pD" rows="3" placeholder="De qué se trata, a dónde quieres llegar">'+esc(o.note)+'</textarea>'+
     
     '<span class="fl cap">Sección</span><div class="tools"><button class="btn'+(o.personal?'':' acc')+'" data-pers="0">Proyectos</button><button class="btn'+(o.personal?' acc':'')+'" data-pers="1">Personal</button></div>'+
-    '<span class="fl cap">Orden</span><div class="tools"><button class="btn" data-move="-1"'+(i===0?' disabled':'')+'>↑ Subir</button><button class="btn" data-move="1"'+(i===S.projects.length-1?' disabled':'')+'>↓ Bajar</button><button class="btn" data-act="addhere">+ Objetivo aquí</button></div>'+
-    '<button class="btn danger" data-act="del">Eliminar proyecto'+(n?' y sus '+n+' objetivos':'')+'</button>';}
+    '<span class="fl cap">Orden</span><div class="tools"><button class="btn" data-move="-1"'+(i===0?' disabled':'')+'>↑ Subir</button><button class="btn" data-move="1"'+(i===S.projects.length-1?' disabled':'')+'>↓ Bajar</button><button class="btn" data-act="addhere">+ Objetivo aquí</button><button class="btn" data-act="addhito">+ Hito aquí</button></div>'+
+    '<button class="btn danger" data-act="del">Eliminar proyecto'+(n?' y sus '+n+' objetivos e hitos':'')+'</button>';}
   else{h='<div class="ph"><span class="cap">Idea de negocio</span><button class="x" data-act="close" aria-label="Cerrar">×</button></div>'+
     '<label class="fl cap" for="iT">Idea</label><input class="in big" id="iT" value="'+esc(o.t)+'">'+
     '<span class="fl cap">Etapa</span><div class="stt">'+ST.map(s=>'<button class="chip '+(o.s===s.k?'on':'')+'" data-st="'+s.k+'">'+s.n+'</button>').join('')+'</div>'+
@@ -584,7 +622,7 @@ function open(k,id,focus){sel={k,id};connect=null;renderMain();renderPanel(focus
 function close(){sel=null;connect=null;panel.hidden=true;renderMain();if(dirty)schedule()}
 
 /* --- crear --- */
-function newMs(pid,d){const p=pid||S.projects[0]?.id;if(!p){newProject();return}const m={id:uid(),p,t:'Nuevo objetivo',d:d||addD(TODAY,30),done:false,note:'',to:[]};commit(()=>S.ms.push(m));open('ms',m.id,true)}
+function newMs(pid,d,hito){const p=pid||S.projects[0]?.id;if(!p){newProject();return}const m={id:uid(),p,t:hito?'Nuevo hito':'Nuevo objetivo',hito:!!hito,d:d||addD(TODAY,30),done:false,note:'',to:[]};commit(()=>S.ms.push(m));open('ms',m.id,true)}
 function newProject(pers){const p={id:uid(),name:pers?'Nuevo proyecto personal':'Nuevo proyecto',personal:!!pers,color:COLORS[S.projects.length%COLORS.length],note:''};commit(()=>S.projects.push(p));open('p',p.id,true)}
 function newIdea(st,tr){const i={id:uid(),t:'Nueva idea',s:st||'semilla',pot:3,note:'',c:TODAY,tr:!!tr};commit(()=>S.ideas.push(i));open('i',i.id,true)}
 
@@ -604,7 +642,7 @@ main.addEventListener('click',e=>{const t=e.target;
   if(a==='newtx'){newTx();return}if(a==='fimp'){renderImport();return}
   if(a==='fblank'){if(P.sure!=='fblank'){P.sure='fblank';renderMain();return}P.sure=null;sel=null;panel.hidden=true;commit(()=>{S.fin.tx=[];S.fin.sample=false},'Ejemplos borrados');return}
   if(a==='hoy'){centerOn=TODAY;renderMain()}
-  else if(a==='newp')newProject();else if(a==='newpp')newProject(true);else if(a==='newm')newMs(sel?.k==='p'?sel.id:null);else if(a==='newi')newIdea();
+  else if(a==='newp')newProject();else if(a==='newpp')newProject(true);else if(a==='newm')newMs(sel?.k==='p'?sel.id:null);else if(a==='newh')newMs(sel?.k==='p'?sel.id:null,null,true);else if(a==='etapa')openEtapa();else if(a==='newi')newIdea();
   else if(a==='cancelc'){connect=null;renderMain()}
   else if(a==='blank'){if(P.sure!=='blank'){P.sure='blank';renderMain();return}P.sure=null;sel=null;panel.hidden=true;commit(()=>{S.projects=[];S.ms=[];S.ideas=[];S.sample=false},'Ejemplos borrados')}
   else if(!t.closest('.ms')){const tr=t.closest('.track');if(tr&&!connect&&!dragging){const x=e.clientX-tr.getBoundingClientRect().left;newMs(tr.dataset.p,G.d(x))}}
@@ -627,22 +665,27 @@ main.addEventListener('pointerup',endDrag);main.addEventListener('pointercancel'
 
 panel.addEventListener('focusin',e=>{if(e.target.matches('input,textarea'))typing=false});
 panel.addEventListener('input',e=>{const o=findSel();if(!o)return;const id=e.target.id,v=e.target.value;
-  const map={fT:'t',fN:'note',pN:'name',pD:'note',iT:'t',iN:'note',xD:'desc'};
+  const map={fT:'t',fN:'note',pN:'name',pD:'note',iT:'t',iN:'note',xD:'desc',eM:'t',eN:'note'};
   if(id==='xA'){if(!typing){pushHist();typing=true}o.amt=Math.abs(parseFloat(v)||0);save();renderMain();return}if(!map[id])return;
-  if(!typing){pushHist();typing=true}o[map[id]]=v;save();if(id!=='fN'&&id!=='iN'&&id!=='pD')renderMain()});
+  if(!typing){pushHist();typing=true}o[map[id]]=v;save();if(id!=='fN'&&id!=='iN'&&id!=='pD'&&id!=='eN')renderMain()});
 panel.addEventListener('change',e=>{const o=findSel();if(!o)return;
   if(e.target.id==='fP')commit(()=>o.p=e.target.value);
   if(e.target.id==='xF'&&e.target.value){P.fm=ym(e.target.value);commit(()=>o.d=e.target.value)}
+  if(e.target.id==='eF'&&e.target.value)commit(()=>{o.from=e.target.value;if(o.to<=o.from)o.to=addY(o.from,1)});
+  if(e.target.id==='eT'&&e.target.value){if(e.target.value<=o.from){toast('La etapa tiene que terminar después de empezar',true);renderPanel()}else commit(()=>o.to=e.target.value)}
   if(e.target.id==='fD'&&e.target.value){centerOn=e.target.value;commit(()=>o.d=e.target.value)}});
 panel.addEventListener('click',e=>{const o=findSel();if(!o)return;const t=e.target.closest('button');if(!t)return;const a=t.dataset.act;
   if(a==='close')close();
-  else if(a==='toggle')commit(()=>o.done=!o.done,o.done?null:'¡Objetivo cumplido!');
+  else if(a==='toggle')commit(()=>o.done=!o.done,o.done?null:o.hito?'¡Hito cumplido!':'¡Objetivo cumplido!');
   else if(a==='connect'){connect=o.id;renderMain();if(innerWidth<900)panel.hidden=true}
   else if(t.dataset.unlink){const [f,to]=t.dataset.unlink.split('>');commit(()=>{const m=S.ms.find(x=>x.id===f);m.to=m.to.filter(x=>x!==to)})}
   else if(t.dataset.pers)commit(()=>o.personal=t.dataset.pers==='1');
   else if(t.dataset.color)commit(()=>o.color=t.dataset.color);
   else if(t.dataset.move){const i=S.projects.indexOf(o),j=i+Number(t.dataset.move);commit(()=>{S.projects.splice(i,1);S.projects.splice(j,0,o)})}
   else if(a==='addhere')newMs(o.id);
+  else if(a==='addhito')newMs(o.id,null,true);
+  else if(t.dataset.hito)commit(()=>o.hito=t.dataset.hito==='1');
+  else if(t.dataset.yrs)commit(()=>o.to=addY(o.from,Number(t.dataset.yrs)));
   else if(t.dataset.st)commit(()=>o.s=t.dataset.st);
   else if(t.dataset.tr)commit(()=>o.tr=t.dataset.tr==='1');
   else if(t.dataset.xk)commit(()=>{o.k=t.dataset.xk;if(o.cat!==PAGO)o.cat=guessCat(o.desc,o.k)});
@@ -651,7 +694,7 @@ panel.addEventListener('click',e=>{const o=findSel();if(!o)return;const t=e.targ
   else if(t.dataset.pot)commit(()=>o.pot=Number(t.dataset.pot));
   else if(a==='promote'){const p={id:uid(),name:o.t,color:COLORS[S.projects.length%COLORS.length],note:o.note};commit(()=>{S.projects.push(p);o.s='marcha'},'Idea convertida en proyecto');P.view='tl';open('p',p.id)}
   else if(a==='del'){if(!sure){sure=true;t.classList.add('sure');t.textContent='¿Seguro? Toca otra vez para eliminar';return}
-    const k=sel.k;sel=null;panel.hidden=true;commit(()=>{if(k==='ms'){S.ms=S.ms.filter(m=>m.id!==o.id);S.ms.forEach(m=>m.to=(m.to||[]).filter(x=>x!==o.id))}else if(k==='tx')S.fin.tx=S.fin.tx.filter(x=>x!==o);else if(k==='p'){const ids=S.ms.filter(m=>m.p===o.id).map(m=>m.id);S.projects=S.projects.filter(p=>p!==o);S.ms=S.ms.filter(m=>m.p!==o.id);S.ms.forEach(m=>m.to=(m.to||[]).filter(x=>!ids.includes(x)))}else S.ideas=S.ideas.filter(i=>i!==o)},'Eliminado')}
+    const k=sel.k;sel=null;panel.hidden=true;commit(()=>{if(k==='et')S.etapa=null;else if(k==='ms'){S.ms=S.ms.filter(m=>m.id!==o.id);S.ms.forEach(m=>m.to=(m.to||[]).filter(x=>x!==o.id))}else if(k==='tx')S.fin.tx=S.fin.tx.filter(x=>x!==o);else if(k==='p'){const ids=S.ms.filter(m=>m.p===o.id).map(m=>m.id);S.projects=S.projects.filter(p=>p!==o);S.ms=S.ms.filter(m=>m.p!==o.id);S.ms.forEach(m=>m.to=(m.to||[]).filter(x=>!ids.includes(x)))}else S.ideas=S.ideas.filter(i=>i!==o)},'Eliminado')}
 });
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')){e.preventDefault();undo()}
@@ -677,7 +720,7 @@ panel.addEventListener('change',e=>{if(e.target.id!=='impF')return;e.stopImmedia
 let acctOpen=false;
 const ringSVG='<svg viewBox="0 0 40 20" class="logo"><rect x="1.4" y="5" width="1.2" height="10" fill="#ececed"/><rect x="3.1" y="5" width="1.2" height="10" fill="#ececed"/><rect x="5.4" y="5" width="1.2" height="10" fill="#ececed"/><rect x="8.7" y="5" width="1.2" height="10" fill="#ececed"/><rect x="13.7" y="5" width="1.2" height="10" fill="#ececed"/><rect x="22.4" y="5" width="1.2" height="10" fill="#ececed"/><rect x="37.4" y="5" width="1.2" height="10" fill="#ececed"/></svg>';
 function renderAcct(){acctOpen=true;sel=null;panel.hidden=false;
-  panel.innerHTML='<div class="ph"><span class="cap">Cuenta</span><button class="x" data-acc="close" aria-label="Cerrar">×</button></div><h2 style="font-weight:300;margin:14px 0 4px">'+esc(user?.email||'Sin sesión')+'</h2><p style="color:var(--mute);margin:0">'+S.projects.length+' proyectos · '+S.ms.length+' objetivos · '+S.ideas.length+' ideas</p><div class="acc-row"><button class="btn" data-acc="sync">Sincronizar ahora</button><button class="btn" data-acc="export">Descargar respaldo</button><button class="btn" data-acc="out">Cerrar sesión</button></div>'}
+  panel.innerHTML='<div class="ph"><span class="cap">Cuenta</span><button class="x" data-acc="close" aria-label="Cerrar">×</button></div><h2 style="font-weight:300;margin:14px 0 4px">'+esc(user?.email||'Sin sesión')+'</h2><p style="color:var(--mute);margin:0">'+S.projects.length+' proyectos · '+S.ms.filter(m=>!m.hito).length+' objetivos · '+S.ms.filter(m=>m.hito).length+' hitos · '+S.ideas.length+' ideas</p><div class="acc-row"><button class="btn" data-acc="sync">Sincronizar ahora</button><button class="btn" data-acc="export">Descargar respaldo</button><button class="btn" data-acc="out">Cerrar sesión</button></div>'}
 panel.addEventListener('click',e=>{const t=e.target.closest('[data-acc]');if(!t)return;e.stopImmediatePropagation();const a=t.dataset.acc;
   if(a==='close'){acctOpen=false;panel.hidden=true}
   else if(a==='sync'){pull().then(()=>toast('Sincronizado',true))}
